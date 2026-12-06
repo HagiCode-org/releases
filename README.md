@@ -103,3 +103,17 @@ If `SSH_PRIVATE_KEY_PATH` is set but the file is missing, unreadable, or not a r
 ## Ecosystem role
 
 HagiCode Release takes outputs produced by the HagiCode core and desktop repositories, then publishes them to GitHub Releases, Docker Hub, and related active delivery channels. The historical Aliyun ACR personal edition configuration and target aliases remain for auditability but are disabled.
+
+## Testing
+
+The PyBuild unit tests live in `tests/`:
+
+```bash
+python -m pytest tests
+```
+
+`pytest` is not declared in `pyproject.toml` or `requirements.lock.txt`, so install it yourself before running the tests.
+
+## License
+
+This repository does not include a license file.
