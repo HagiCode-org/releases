@@ -47,13 +47,13 @@ cp .env.secrets.local.example .env.secrets.local
 - 本地持久化目录固定落在 `./.local/hagicode/data` 与 `./.local/hagicode/saves`
 - 本地专用的明文凭据建议放在 `.env.secrets.local`；本地脚本会在 `.env.local` 之后加载它，`build.sh` / `build.ps1` 在非 GitHub Actions 环境下也会自动加载
 - 本地镜像构建仍然依赖 Docker Hub、`dot.net`、GitHub 与 npm 的出站访问，除非你的机器已经准备好了等价的镜像源或缓存
-- `scripts/docker-local-test.sh` 会等待 HTTP 就绪，并额外检查 HagiScript 同步后的运行时基线：`hagiscript`、`claude`、`openspec`、`skills`、`opencode` 与 `codex` 是否都能在容器内执行
+- `scripts/docker-local-test.sh` 会等待 HTTP 就绪，并额外检查 HagiScript 同步后的运行时基线：`hagiscript`、`claude`、`openspec`、`opencode` 与 `codex` 是否都能在容器内执行
 
 ## 容器运行时契约
 
 统一运行时镜像现在从纯净的 `debian:bookworm-slim` 基础镜像构建，不再继承官方 `node` 镜像的默认用户模型。Node.js 24 通过镜像自管的 NVM 布局安装到 `/usr/local/nvm`，而通过 npm 交付的内置 CLI 仍安装在 `/home/hagicode/.npm-global`。
 镜像构建时，Node 引导层会先清理 `NPM_CONFIG_PREFIX` 再执行 `nvm install`；切换到 `hagicode` 用户后，再通过 `npm config set prefix '/home/hagicode/.npm-global'` 恢复 npm CLI 的运行时和全局安装约定。
-随后镜像会先安装固定版本的 `@hagicode/hagiscript`，再运行 `hagiscript npm-sync --managed-runtime /home/hagicode/.hagiscript/node-runtime --manifest /app/bootstrap/hagiscript-sync-manifest.json` 同步其余内置依赖基线。发布仓库内的 manifest 选择 `claude-code`、`fission-openspec`、`opencode` 与 `codex` 这些 optional built-in agent CLI，而 `skills` 则保留在内置工具基线中。
+随后镜像会先安装固定版本的 `@hagicode/hagiscript`，再运行 `hagiscript npm-sync --managed-runtime /home/hagicode/.hagiscript/node-runtime --manifest /app/bootstrap/hagiscript-sync-manifest.json` 同步其余内置依赖基线。发布仓库内的 manifest 选择 `claude-code`、`fission-openspec`、`opencode` 与 `codex` 这些 optional built-in agent CLI。`skills` CLI 已移出基线，HagiCode 直接读取已安装的技能。
 HagiScript 托管运行时已经加入 `PATH`，因此同步后的命令不需要入口脚本在启动时重新安装。
 
 容器中唯一受支持的非 root 运行用户是 `hagicode`。当提供 `PUID` 和 `PGID` 时，启动脚本只会重映射这一个用户，并修正 `/home/hagicode`、其 `.claude` 状态目录以及 `/app` 的所有权。
@@ -64,11 +64,11 @@ HagiScript 托管运行时已经加入 `PATH`，因此同步后的命令不需�
 - `opencode`
 - `codex`
 
-`openspec` 仍作为镜像保留的工作流工具存在，`skills` 也作为镜像保留的技能管理 CLI 默认内置；二者都通过同一套 HagiScript catalog-backed 基线同步，并与主要 agent CLI 基线分开表述，避免再次把更多 provider CLI 误解为默认内置能力。
+`openspec` 仍作为镜像保留的工作流工具存在，通过同一套 HagiScript catalog-backed 基线同步，并与主要 agent CLI 基线分开表述，避免再次把更多 provider CLI 误解为默认内置能力。
 
 Docker 入口脚本现在只校验保留的 HagiScript 同步 CLI 基线、解析 HagiCode 应用入口、应用 Claude 运行时配置，然后直接启动应用。`omniroute` 与 `code-server` 不再视为 release 镜像的内置支持，运行时也不再依赖 `pm2` 去编排多进程启动链路。
 
-像 `copilot`、`codebuddy`、`qodercli` 这样的 provider CLI 现在都走 HagiCode UI 管理的安装路径，不再作为容器默认内置能力。`uipro` 也不再随镜像发布，因为对应能力已经由内置的 `skills` 命令接管。
+像 `copilot`、`codebuddy`、`qodercli` 这样的 provider CLI 现在都走 HagiCode UI 管理的安装路径，不再作为容器默认内置能力。`uipro` 也不再随镜像发布。
 
 ## 运行时启动与持久化
 

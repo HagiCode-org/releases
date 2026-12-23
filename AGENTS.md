@@ -14,7 +14,6 @@ All are installed into the unified image at build time through `hagiscript npm-s
 
 - **Claude Code CLI** (`claude`): AI-assisted development; configured by the entrypoint (see below).
 - **OpenSpec CLI** (`openspec`): spec-driven workflow tooling (proposals, changes, task lists); retained as workflow tooling, not a provider-facing agent CLI.
-- **Skills CLI** (`skills`): version pinned through `skills`; retained as the bundled skill-management tool, not part of the primary provider-facing agent CLI baseline.
 - **Codex CLI** (`codex`): AI coding task execution; latest major stream via `@openai/codex`; endpoint and key can be overridden through container runtime environment variables.
 
 ### Primary Agent CLI Baseline
@@ -57,7 +56,7 @@ Runtime notes:
 
 The unified Docker image pre-installs the retained workflow + runtime baseline:
 
-- Primary agent CLIs, `openspec` and `skills` as listed under Primary Agent CLI Baseline
+- Primary agent CLIs and `openspec` as listed under Primary Agent CLI Baseline
 - Runtime SSH client: `openssh-client`
 
 Container foundation notes:

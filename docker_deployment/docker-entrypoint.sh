@@ -294,7 +294,6 @@ verify_hagiscript_synced_toolchain() {
         hagiscript
         claude
         openspec
-        skills
         opencode
         codex
     )
@@ -308,7 +307,6 @@ verify_hagiscript_synced_toolchain() {
     run_as_hagicode hagiscript --version >/dev/null
     run_as_hagicode claude --version >/dev/null
     run_as_hagicode openspec --version >/dev/null
-    run_as_hagicode skills --version >/dev/null
     run_as_hagicode opencode --version >/dev/null
     run_as_hagicode codex --version >/dev/null
 

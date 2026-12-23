@@ -5,7 +5,8 @@
 # - HagiScript bootstrap: 0.3.4 (@hagicode/hagiscript@0.3.4)
 # - HagiScript npm-sync manifest: docker_deployment/hagiscript-sync-manifest.json
 # - Optional agent CLI IDs: claude-code, fission-openspec, opencode, codex
-# - Bundled HagiScript tool sync: skills
+# - Bundled HagiScript tool sync: code-server (the skills CLI is no longer baked or checked;
+#   HagiCode lists installed skills natively)
 #
 # FRAMEWORK-DEPENDENT DEPLOYMENT:
 # This unified Dockerfile provides .NET 10 runtime in the base stage.
@@ -105,7 +106,6 @@ RUN npm install -g "@hagicode/hagiscript@${PINNED_HAGISCRIPT_VERSION}" && \
         --manifest "${HAGISCRIPT_NPM_SYNC_MANIFEST}" && \
     claude --version && \
     openspec --version && \
-    skills --version && \
     opencode --version && \
     codex --version && \
     npm cache clean --force

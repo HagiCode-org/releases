@@ -99,20 +99,20 @@ These variables are used inside Docker containers to configure AI agents:
 - Build-time Node bootstrap clears `NPM_CONFIG_PREFIX` before `nvm install`, then reapplies `/home/hagicode/.npm-global` later for the `hagicode` user
 - Pinned `@hagicode/hagiscript` is installed first, then `hagiscript npm-sync` consumes `/app/bootstrap/hagiscript-sync-manifest.json` to synchronize the rest of the catalog-backed baked baseline
 - HagiScript's managed runtime lives at `/home/hagicode/.hagiscript/node-runtime` and is included on the default system PATH alongside `/home/hagicode/.npm-global/bin`
-- The HagiScript sync manifest selects `claude-code`, `fission-openspec`, `opencode`, and `codex`; `skills` remains the retained bundled tool outside the primary provider-facing baseline
+- The HagiScript sync manifest selects `claude-code`, `fission-openspec`, `opencode`, and `codex`
 - Supported non-root runtime user: `hagicode` only
 - Primary baked agent CLI baseline: `claude`, `opencode`, and `codex`
-- Retained bundled tools: `openspec` for workflow automation and `skills` for skill management
+- Retained bundled tool: `openspec` for workflow automation. The `skills` CLI is no longer baked; HagiCode lists installed skills natively
 - UI-managed installs: `copilot`, `codebuddy`, and `qodercli`
 - Removed from the baked release-image support contract: `omniroute` and `code-server`
-- Superseded helper: `uipro` is no longer shipped because the bundled `skills` command replaces its runtime role
+- Superseded helper: `uipro` is no longer shipped
 
 ### Direct Runtime Startup Contract
 
 The release image entrypoint now starts the detected HagiCode application assembly directly instead of orchestrating bundled sidecars.
 
 **Behavior notes**:
-- Startup verifies the retained HagiScript-synced baseline: `hagiscript`, `claude`, `openspec`, `skills`, `opencode`, and `codex`
+- Startup verifies the retained HagiScript-synced baseline: `hagiscript`, `claude`, `openspec`, `opencode`, and `codex`
 - The entrypoint resolves the application command from `PCode.Web.dll` or `Hagicode.dll`, then starts it with `dotnet`
 - Claude configuration still honors `ANTHROPIC_*` variables first and falls back to the mounted host config when enabled
 - `omniroute` and `code-server` are no longer baked release-image dependencies and no release-side environment contract relies on them
