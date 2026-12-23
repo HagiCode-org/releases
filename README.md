@@ -5,6 +5,11 @@
 
 [简体中文](./README_cn.md)
 
+> [!IMPORTANT]
+> **Scope of these releases.** The packages published here contain only the core of the HagiCode service. To use HagiCode on your own machine, we recommend [HagiCode Desktop](https://www.hagicode.com/desktop/), which installs, runs and manages the service for you.
+>
+> **Container images are not fully tested.** We still build and publish container images, but we have not tested them end to end. Agent CLIs usually need extra configuration and troubleshooting to work inside a container, and we cannot cover all of that yet. We may be able to in the future.
+
 HagiCode Release is the automation hub for turning built artifacts into distributable releases, container images, and publish records.
 
 ## Product overview
