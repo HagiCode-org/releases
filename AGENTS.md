@@ -66,7 +66,7 @@ Container foundation notes:
 - The image installs pinned `@hagicode/hagiscript` first, then uses `hagiscript npm-sync` with `/app/bootstrap/hagiscript-sync-manifest.json` to synchronize the retained baked baseline listed above.
 - `/home/hagicode/.npm-global` remains the HagiScript bootstrap prefix, `/home/hagicode/.hagiscript/node-runtime/bin` exposes the synced toolchain, and `hagicode` is the only supported non-root runtime user.
 
-- **Images**: `docker_deployment/Dockerfile.template` is a single multi-stage build. The `base` stage (Debian, Node.js 24, .NET 10 runtime, CLI baseline) is internal and is not pushed as an independent image; the `final` stage adds the application packages and is pushed as `hagicode:<version>`.
+- **Images**: `docker_deployment/Dockerfile.template` is a single multi-stage build. The `base` stage (Debian, Node.js 24, .NET 11 runtime, CLI baseline) is internal and is not pushed as an independent image; the `final` stage adds the application packages and is pushed as `hagicode:<version>`.
 
 ### AI Agent Configuration
 
