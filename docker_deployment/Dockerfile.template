@@ -9,7 +9,7 @@
 #   HagiCode lists installed skills natively)
 #
 # FRAMEWORK-DEPENDENT DEPLOYMENT:
-# This unified Dockerfile provides .NET 10 runtime in the base stage.
+# This unified Dockerfile provides .NET 11 runtime in the base stage.
 # The application packages do NOT include runtime to reduce size.
 #
 # Template variables: __HAGICODE_VERSION__, __HAGICODE_BUILD_DATE__
@@ -22,7 +22,7 @@ FROM debian:bookworm-slim AS base
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # Metadata labels
-LABEL description="HagiCode Base - Debian Bookworm slim, Node.js 24 via NVM, .NET 10 runtime with CLI tools"
+LABEL description="HagiCode Base - Debian Bookworm slim, Node.js 24 via NVM, .NET 11 runtime with CLI tools"
 LABEL maintainer="HagiCode Contributors"
 LABEL purpose="Base stage for unified multi-stage build"
 
@@ -39,11 +39,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     xz-utils \
     && rm -rf /var/lib/apt/lists/*
 
-# Install .NET 10 ASP.NET Core Runtime using official Microsoft script
+# Install .NET 11 ASP.NET Core Runtime using official Microsoft script
 # This runtime is REQUIRED for framework-dependent deployments
 # The application packages do NOT include runtime to reduce size
 RUN wget -qO- https://dot.net/v1/dotnet-install.sh | bash /dev/stdin \
-    --channel 10.0 \
+    --channel 11.0 \
     --runtime aspnetcore \
     --install-dir /usr/share/dotnet \
     --version latest
