@@ -6,11 +6,11 @@ from pathlib import Path
 from invoke import Collection, task
 
 from .config import effective_release_version, env_bool, env_value, load_build_config, release_source
-from .docker_ops import DockerImageInfo, docker_buildx_push, docker_login, downloaded_zip_files, prepare_context, resolve_platforms
+from .docker_ops import DockerImageInfo, docker_buildx_push, docker_login, docker_tag_latest, dockerhub_tags, downloaded_zip_files, prepare_context, resolve_platforms
 from .github_ops import create_or_update_release, dispatch, get_releases, verify_dispatch_created
 from .release_source import all_versions, download_all_for_version, download_index
 from .runtime import write_github_output
-from .versioning import create_plan
+from .versioning import create_plan, is_stable, takes_latest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_DIR = REPO_ROOT / "output"
@@ -118,6 +118,17 @@ def github_release(c, release_version: str = "", github_token: str = "", github_
     write_github_output("release_url", url)
 
 
+def _publish_latest(image: DockerImageInfo, *, version: str, dry_run: bool) -> None:
+    # Runs after the version push, so a newer release published during the build is already visible.
+    tagged = is_stable(version) and takes_latest(version, dockerhub_tags(image.namespace, image.image_name))
+    if tagged:
+        docker_tag_latest(image, version=version, dry_run=dry_run)
+    else:
+        reason = "a newer stable release is already published" if is_stable(version) else "pre-release version"
+        print(f"[PYBUILD][docker] latest left unchanged for {version}: {reason}")
+    write_github_output("latest_tag", "true" if tagged else "false")
+
+
 def _docker_release(registry_kind: str, *, release_version: str = "", docker_platform: str = "", dry_run: str = "") -> None:
     config = load_build_config(REPO_ROOT)
     version = _release_version(release_version)
@@ -148,6 +159,8 @@ def _docker_release(registry_kind: str, *, release_version: str = "", docker_pla
     if not dry:
         docker_login(registry, username, password)
     docker_buildx_push(image, version=version, platforms=platforms, context_dir=DOCKER_CONTEXT_DIR, dry_run=dry, no_cache=env_bool("DockerForceRebuild"))
+    if registry_kind != "aliyun":
+        _publish_latest(image, version=version, dry_run=dry)
 
 
 @task(name="docker-release")

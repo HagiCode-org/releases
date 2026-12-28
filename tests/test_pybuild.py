@@ -187,6 +187,7 @@ class PyBuildTests(unittest.TestCase):
             mock.patch.object(tasks, "env_bool", return_value=False),
             mock.patch.object(tasks, "docker_login") as docker_login,
             mock.patch.object(tasks, "docker_buildx_push") as docker_build,
+            mock.patch.object(tasks, "_publish_latest"),
         ):
             tasks.push_to_dockerhub.body(None, release_version="1.2.3", docker_platform="linux-amd64")
 
@@ -297,6 +298,103 @@ class StableReleaseTests(unittest.TestCase):
                 self.assertIn(r"^[0-9]+\.[0-9]+\.[0-9]+$", block)
                 for word in ("rc", "beta", "alpha", "preview", "dev"):
                     self.assertNotIn(word, block)
+
+
+class LatestTagTests(unittest.TestCase):
+    """latest moves with the highest stable release only."""
+
+    PUBLISHED = ["latest", "0", "0.1", "0.1.0-beta.107", "0.2.9", "0.2.14", "0.3.0-rc.1"]
+
+    def test_takes_latest(self):
+        from pybuild.versioning import takes_latest
+
+        for version in ("0.2.15", "v0.2.15", "0.2.14", "0.3.0", "1.0.0"):
+            with self.subTest(version=version):
+                self.assertTrue(takes_latest(version, self.PUBLISHED))
+        for version in ("0.2.13", "0.1.0", "0.3.0-rc.2", "0.2.15-beta.1", "1.0", "latest"):
+            with self.subTest(version=version):
+                self.assertFalse(takes_latest(version, self.PUBLISHED))
+        self.assertTrue(takes_latest("0.2.0", []))
+
+    def _release(self, version: str, *, tags=None, dry_run: str = ""):
+        """Run push-to-dockerhub with the build, registry and docker CLI replaced; return the recorded calls."""
+        from pybuild import docker_ops, tasks
+
+        calls = mock.Mock()
+        calls.tags.return_value = self.PUBLISHED if tags is None else tags
+        calls.run.return_value = mock.Mock(returncode=0)
+        with (
+            mock.patch.object(tasks, "downloaded_zip_files", return_value=[ROOT / "package.zip"]),
+            mock.patch.object(tasks, "prepare_context"),
+            mock.patch.object(tasks, "env_value", side_effect=lambda name, default="": default),
+            mock.patch.object(tasks, "env_bool", return_value=False),
+            mock.patch.object(tasks, "docker_login"),
+            mock.patch.object(tasks, "docker_buildx_push", calls.push),
+            mock.patch.object(tasks, "dockerhub_tags", calls.tags),
+            mock.patch.object(tasks, "write_github_output", calls.output),
+            mock.patch.object(docker_ops.subprocess, "run", calls.run),
+            contextlib.redirect_stdout(io.StringIO()) as out,
+        ):
+            tasks.push_to_dockerhub.body(None, release_version=version, docker_platform="linux-amd64", dry_run=dry_run)
+        return calls, out.getvalue()
+
+    def test_stable_release_tags_latest_after_the_version_push(self):
+        calls, _ = self._release("0.2.15")
+
+        self.assertEqual([name for name, _, _ in calls.mock_calls], ["push", "tags", "run", "output"])
+        self.assertEqual(
+            calls.run.call_args.args[0],
+            ["docker", "buildx", "imagetools", "create", "--tag", "docker.io/newbe36524/hagicode:latest", "docker.io/newbe36524/hagicode:0.2.15"],
+        )
+        calls.output.assert_called_once_with("latest_tag", "true")
+
+    def test_prerelease_and_older_release_leave_latest_alone(self):
+        for version in ("0.3.0-rc.2", "0.2.13"):
+            with self.subTest(version=version):
+                calls, out = self._release(version)
+                calls.push.assert_called_once()
+                calls.run.assert_not_called()
+                calls.output.assert_called_once_with("latest_tag", "false")
+                self.assertIn("latest left unchanged", out)
+
+    def test_dry_run_prints_the_latest_command_without_running_it(self):
+        calls, out = self._release("0.2.15", dry_run="true")
+
+        calls.run.assert_not_called()
+        self.assertIn("[dry-run] docker buildx imagetools create --tag docker.io/newbe36524/hagicode:latest", out)
+
+    def test_failed_tag_query_or_retag_fails_the_release(self):
+        from pybuild import docker_ops
+
+        image = docker_ops.DockerImageInfo("docker.io", "newbe36524", "hagicode")
+        with mock.patch.object(docker_ops.subprocess, "run", return_value=mock.Mock(returncode=1)), self.assertRaisesRegex(RuntimeError, "imagetools create failed"):
+            docker_ops.docker_tag_latest(image, version="0.2.15")
+        with mock.patch.object(docker_ops.urllib.request, "urlopen", side_effect=OSError("offline")), self.assertRaisesRegex(OSError, "offline"):
+            docker_ops.dockerhub_tags("newbe36524", "hagicode")
+
+    def test_dockerhub_tags_follows_pagination(self):
+        from pybuild import docker_ops
+
+        def response(body: str, link: str = ""):
+            reply = io.BytesIO(body.encode())
+            reply.headers = {"Link": link} if link else {}
+            return reply
+
+        replies = [
+            response('{"token": "t"}'),
+            response('{"tags": ["0.2.13"]}', '</v2/newbe36524/hagicode/tags/list?last=0.2.13>; rel="next"'),
+            response('{"tags": ["0.2.14"]}'),
+        ]
+        with mock.patch.object(docker_ops.urllib.request, "urlopen", side_effect=replies) as urlopen:
+            self.assertEqual(docker_ops.dockerhub_tags("newbe36524", "hagicode"), ["0.2.13", "0.2.14"])
+        self.assertEqual(urlopen.call_args.args[0].full_url, "https://registry-1.docker.io/v2/newbe36524/hagicode/tags/list?last=0.2.13")
+
+    def test_dockerhub_summary_reports_what_the_build_did(self):
+        workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "docker-build-dockerhub.yml").read_text(encoding="utf-8"))
+        steps = {step["name"]: step for step in workflow["jobs"]["docker-build-dockerhub"]["steps"]}
+
+        self.assertEqual(steps["Build Docker Images (Invoke)"]["id"], "docker-build")
+        self.assertIn("steps.docker-build.outputs.latest_tag", steps["Summary"]["run"])
 
 
 if __name__ == "__main__":

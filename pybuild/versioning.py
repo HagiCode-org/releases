@@ -67,6 +67,16 @@ def is_valid_version(version: str) -> bool:
     return bool(re.match(r"^[0-9][A-Za-z0-9._-]*$", version or ""))
 
 
+def is_stable(version: str) -> bool:
+    """Only a plain X.Y.Z (optional v prefix) is a stable release."""
+    return bool(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", normalize(version)))
+
+
+def takes_latest(version: str, published_tags: list[str]) -> bool:
+    """latest follows the highest stable release: prereleases and older back-fills leave it alone."""
+    return is_stable(version) and all(compare(version, tag) >= 0 for tag in published_tags if is_stable(tag))
+
+
 def has_published_release(version: str, releases: list[str]) -> bool:
     wanted = normalize(version).lower()
     return any(normalize(release).lower() == wanted for release in releases)

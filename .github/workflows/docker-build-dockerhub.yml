@@ -98,6 +98,7 @@ jobs:
           echo "source=$SOURCE" >> "$GITHUB_OUTPUT"
 
       - name: Build Docker Images (Invoke)
+        id: docker-build
         env:
           RELEASE_VERSION: ${{ steps.resolve-inputs.outputs.version }}
           DOCKER_PLATFORM: ${{ steps.resolve-inputs.outputs.platform }}
@@ -122,9 +123,6 @@ jobs:
           USERNAME="${{ secrets.DOCKERHUB_USERNAME }}"
 
           CLEAN_VERSION="${VERSION#v}"
-          MAJOR=$(echo ${CLEAN_VERSION} | cut -d. -f1)
-          MINOR=$(echo ${CLEAN_VERSION} | cut -d. -f2)
-
           # Stable only for plain SemVer (X.Y.Z) with no prerelease segment; any prerelease word is not stable.
           IS_STABLE=false
           if [[ ${CLEAN_VERSION} =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -142,10 +140,10 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Image Tags" >> $GITHUB_STEP_SUMMARY
           echo "- \`${CLEAN_VERSION}\` - Version tag" >> $GITHUB_STEP_SUMMARY
-          echo "- \`${MAJOR}.${MINOR}\` - Major.minor tag" >> $GITHUB_STEP_SUMMARY
-          echo "- \`${MAJOR}\` - Major tag" >> $GITHUB_STEP_SUMMARY
-          if [ "$IS_STABLE" = "true" ]; then
+          if [ "${{ steps.docker-build.outputs.latest_tag }}" = "true" ]; then
             echo "- \`latest\` - Latest tag (stable release)" >> $GITHUB_STEP_SUMMARY
+          elif [ "$IS_STABLE" = "true" ]; then
+            echo "- \`latest\` - Skipped (a newer stable release is already published)" >> $GITHUB_STEP_SUMMARY
           else
             echo "- \`latest\` - Skipped (pre-release version)" >> $GITHUB_STEP_SUMMARY
           fi

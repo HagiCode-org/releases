@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
+import urllib.parse
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -89,3 +92,31 @@ def docker_buildx_push(image: DockerImageInfo, *, version: str, platforms: list[
     result = subprocess.run(cmd, check=False)
     if result.returncode != 0:
         raise RuntimeError(f"docker buildx build failed for {tag}")
+
+
+def dockerhub_tags(namespace: str, image_name: str) -> list[str]:
+    """All tags of a public Docker Hub repository. Failures raise: a partial list could move latest backwards."""
+    repository = f"{namespace}/{image_name}"
+    auth_url = f"https://auth.docker.io/token?service=registry.docker.io&scope=repository:{repository}:pull"
+    with urllib.request.urlopen(auth_url, timeout=30) as response:
+        token = json.load(response)["token"]
+    url = f"https://registry-1.docker.io/v2/{repository}/tags/list"
+    tags: list[str] = []
+    while url:
+        request = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            tags.extend(json.load(response)["tags"])
+            link = response.headers.get("Link") or ""
+        url = urllib.parse.urljoin(url, link[link.index("<") + 1 : link.index(">")]) if 'rel="next"' in link else ""
+    return tags
+
+
+def docker_tag_latest(image: DockerImageInfo, *, version: str, dry_run: bool = False) -> None:
+    """Point latest at an already pushed version, keeping its multi-arch manifest."""
+    cmd = ["docker", "buildx", "imagetools", "create", "--tag", image.with_tag("latest"), image.with_tag(version)]
+    if dry_run:
+        print(f"[PYBUILD][docker][dry-run] {' '.join(cmd)}")
+        return
+    result = subprocess.run(cmd, check=False)
+    if result.returncode != 0:
+        raise RuntimeError(f"docker buildx imagetools create failed for {image.with_tag('latest')}")
