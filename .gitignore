@@ -231,3 +231,10 @@ Thumbs.db
 
 # Local deja session-rule export (auto-extracted from agent sessions; not committed)
 .deja/
+
+# macOS
+.AppleDouble
+.LSOverride
+.fseventsd
+.TemporaryItems
+__MACOSX/
